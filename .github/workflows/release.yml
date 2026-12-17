@@ -1,0 +1,54 @@
+name: Build and publish Mega Mono
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-2 libcairo2 python3-pil python3-lxml
+          python3 -m pip install Pillow lxml
+      - name: Fetch pinned upstream source archives
+        run: |
+          mkdir -p sources sdk deliver build
+          curl -fL --retry 3 https://codeload.github.com/k4ustu3h/monocons-android/zip/d3f11432b57d3a3ee7c0de536fa67a77e9921017 -o sources/monocons.zip
+          curl -fL --retry 3 https://codeload.github.com/dkanada/frost/zip/bbfbe76f224feea565cb5b0f26a91e992ad8c77e -o sources/frost.zip
+          curl -fL --retry 3 https://codeload.github.com/LawnchairLauncher/lawnicons/zip/079ad1b95e7127a0ef6c0e23731d85d336f7a856 -o sources/lawnicons.zip
+          curl -fL --retry 3 https://codeload.github.com/Arcticons-Team/Arcticons/zip/004747864b2b86fbff5eb8e2ce7e09f943f53e3a -o sources/arcticons.zip
+          curl -fL --retry 3 https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt -o build/CC-BY-SA-4.0.txt
+      - name: Set up Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;34.0.0"
+          ln -s "$ANDROID_HOME/build-tools/34.0.0" sdk/android-14
+          ln -s "$ANDROID_HOME/platforms/android-35" sdk/android-35
+      - name: Render five colours
+        run: |
+          python3 build.py
+          for c in white black blue green red; do cp build/CC-BY-SA-4.0.txt "build/$c/assets/"; done
+      - name: Compile dashboard and sign APKs
+        run: |
+          mkdir -p classes dex
+          javac -source 8 -target 8 -bootclasspath sdk/android-35/android.jar -d classes shellsrc/mega/mono/MainActivity.java
+          sdk/android-14/d8 --min-api 23 --lib sdk/android-35/android.jar --output dex classes/mega/mono/MainActivity.class
+          keytool -genkeypair -keystore build/mega-mono-signing.jks -storepass megamono -keypass megamono -alias megamono -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mega Mono Icon Pack"
+          bash package.sh
+      - name: Finalise artwork source archive and verify
+        run: python3 check_release.py
+      - name: Publish downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            echo "Release already exists; not replacing its signed downloads."
+            exit 1
+          fi
+          gh release create v1.0.0 deliver/*.apk deliver/Mega_Mono_Artwork.zip --title "Mega Mono v1.0.0 — Five Colour Editions" --notes-file RELEASE.md --target "$GITHUB_SHA" --latest
