@@ -5,6 +5,7 @@ from lxml import etree as L
 from concurrent.futures import ProcessPoolExecutor
 N=160
 COLORS={'white':'FFFFFF','black':'000000','blue':'2196F3','green':'4CAF50','red':'F44336'}
+if os.environ.get('MEGA_YELLOW') == '1': COLORS={'yellow':'FFEB3B'}
 SOURCES=[('monocons','svgs','https://github.com/k4ustu3h/monocons-android','Apache-2.0','solid'),('frost','icons','https://github.com/dkanada/frost','GPL-3.0','solid'),('lawnicons','svgs','https://github.com/LawnchairLauncher/lawnicons','Apache-2.0','outline'),('arcticons','icons/black','https://github.com/Arcticons-Team/Arcticons','CC-BY-SA-4.0 (artwork); GPL-3.0 (project)','outline')]
 R=C.CDLL('librsvg-2.so.2'); A=C.CDLL('libcairo.so.2'); G=C.CDLL('libgobject-2.0.so.0')
 def sig(lib,name,ret,args):
@@ -89,7 +90,7 @@ def main():
     if err: missed.append([s,n,err]);continue
     h=hashlib.sha256(maskbytes).hexdigest()
     if h in seen: refs[(s,n)]=seen[h]; aliases[(s,n)]=seen[h];continue
-    name='m_'+s+'_'+re.sub('[^a-z0-9_]','_',n.lower()); name=name[:160]
+    name=('m_yellow_' if os.environ.get('MEGA_YELLOW')=='1' else 'm_')+s+'_'+re.sub('[^a-z0-9_]','_',n.lower()); name=name[:160]
     if name in seen.values(): name+='_'+h[:8]
     seen[h]=name;refs[(s,n)]=name;stats[s]+=1;mask=Image.frombytes('L',(N,N),maskbytes)
     z.writestr(f'sources/{s}/original_svg/{n}.svg',raw)
