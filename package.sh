@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SDK=sdk/android-14
-for c in white black blue green red; do
+PACK_COLORS=(white black blue green red)
+if [[ "${MEGA_YELLOW:-0}" == '1' ]]; then PACK_COLORS=(yellow); fi
+for c in "${PACK_COLORS[@]}"; do
  p=build/$c
  cap=${c^}
  cat > "$p/AndroidManifest.xml" <<EOF
@@ -23,8 +25,10 @@ EOF
 done
 python - <<'PY'
 from PIL import Image,ImageDraw
+import os
 from pathlib import Path
 colors={'white':'#FFFFFF','black':'#000000','blue':'#2196F3','green':'#4CAF50','red':'#F44336'}
+if os.environ.get('MEGA_YELLOW') == '1': colors={'yellow':'#FFEB3B'}
 for c,col in colors.items():
  im=Image.new('RGBA',(160,160)); d=ImageDraw.Draw(im); d.rounded_rectangle((4,4,155,155),radius=33,fill='#dedede' if c=='black' else '#202124')
  for x in (35,88):
@@ -49,4 +53,4 @@ PY
 export SDK
 export -f build_one
 # Limit simultaneous compilers and JVMs.
-printf '%s\n' white black blue green red | xargs -P 3 -I '{}' bash -c 'build_one "$1"' _ '{}'
+printf '%s\n' "${PACK_COLORS[@]}" | xargs -P 3 -I '{}' bash -c 'build_one "$1"' _ '{}'
