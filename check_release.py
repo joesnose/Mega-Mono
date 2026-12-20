@@ -26,5 +26,5 @@ for p in Path('deliver').glob('*.apk'):
    assert len(images)==report['unique_icons']
    for n in images:
     im=Image.open(io.BytesIO(z.read(n)))
-    assert im.mode=='P' and set(tuple(im.getpalette()[i:i+3]) for i in range(0,len(im.getpalette()),3))=={(255,235,59)}, n
+    assert im.mode=='P' and im.getpalette()==[255,235,59]*256, n
  print(p.name,p.stat().st_size,hashlib.sha256(p.read_bytes()).hexdigest())
